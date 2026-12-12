@@ -15,7 +15,8 @@ SOCKET sock;
 std::mutex sendMtx;
 
 void sendAll(const char* data, int len) {
-std::lock_guardstd::mutex lock(sendMtx);
+std::lock_guard<std::mutex>
+lock(sendMtx);
 int total = 0;
 while (total < len) {
 int sent = send(sock, data + total, len - total, 0);
