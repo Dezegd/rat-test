@@ -10,7 +10,7 @@ jobs:
     - name: Compile Client
       run: g++ client.cpp -o client.exe -lws2_32 -lgdiplus -lshell32 -luser32 -lgdi32 -O2 -static
     - name: Compile Server
-      run: g++ server.cpp -o server.exe -lws2_32 -lshell32 -luser32 -lgdi32 -O2 -static
+      run: g++ client.cpp -o client.exe -lws2_32 -lgdiplus -lshell32 -luser32 -lgdi32 -lole32 -O2 -static
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
