@@ -22,8 +22,3 @@ struct KeyEvent {
     uint16_t vk;
     uint8_t down;
 };
-
-struct FileHeader {
-    uint32_t nameLen;
-    uint32_t size;
-};
