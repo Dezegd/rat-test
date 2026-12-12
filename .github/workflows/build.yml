@@ -1,29 +1,20 @@
 name: Build Windows EXE
 on: [push, workflow_dispatch]
 jobs:
-build:
-runs-on: windows-latest
-steps:
-- uses: actions/checkout@v4
-
-- name: Setup MinGW
-  run: |
-    choco install mingw -y
-    
-- name: Compile Client
-  run: |
-    g++ client.cpp -o client.exe -lws2_32 -lgdiplus -lshell32 -luser32 -lgdi32 -O2 -static
-    if ($LASTEXITCODE -ne 0) { exit 1 }
-    
-- name: Compile Server
-  run: |
-    g++ server.cpp -o server.exe -lws2_32 -lshell32 -luser32 -lgdi32 -O2 -static
-    if ($LASTEXITCODE -ne 0) { exit 1 }
-
-- name: Upload Artifacts
-  uses: actions/upload-artifact@v4
-  with:
-    name: rat-exe
-    path: |
-      client.exe
-      server.exe
+  build:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup MinGW
+      run: choco install mingw -y
+    - name: Compile Client
+      run: g++ client.cpp -o client.exe -lws2_32 -lgdiplus -lshell32 -luser32 -lgdi32 -O2 -static
+    - name: Compile Server
+      run: g++ server.cpp -o server.exe -lws2_32 -lshell32 -luser32 -lgdi32 -O2 -static
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: rat-exe
+        path: |
+          client.exe
+          server.exe
