@@ -29,6 +29,16 @@ total += sent;
 }
 }
 
+bool recvAll(char* data, int len) {
+int total = 0;
+while (total < len) {
+int got = recv(sock, data + total, len - total, 0);
+if (got <= 0) return false;
+total += got;
+}
+return true;
+}
+
 std::vector<BYTE> captureScreen(int quality = 40) {
 HDC hScreen = GetDC(NULL);
 int w = GetSystemMetrics(SM_CXSCREEN);
@@ -86,43 +96,52 @@ input.ki.dwFlags = ev.down ? 0 : KEYEVENTF_KEYUP;
 SendInput(1, &input, sizeof(INPUT));
 }
 
-void handleFileDown(const std::string& path) {
+void handleFileDown() {
+uint32_t len;
+if (!recvAll((char*)&len, 4)) return;
+std::string path(len, 0);
+if (!recvAll(&path[0], len)) return;
+
 std::ifstream f(path, std::ios::binary);
 if (!f) {
-uint32_t zero = 0;
-sendAll((char*)&zero, 4);
-return;
+    uint32_t zero = 0;
+    sendAll((char*)&zero, 4);
+    return;
 }
 f.seekg(0, std::ios::end);
 uint32_t size = (uint32_t)f.tellg();
 f.seekg(0, std::ios::beg);
 sendAll((char*)&size, 4);
+
 std::vector<char> buf(65536);
 while (f.read(buf.data(), buf.size()) || f.gcount()) {
-sendAll(buf.data(), (int)f.gcount());
+    sendAll(buf.data(), (int)f.gcount());
 }
 }
 
-void handleFileUp(const std::string& path, uint32_t size) {
+void handleFileUp() {
+uint32_t len, size;
+if (!recvAll((char*)&len, 4)) return;
+std::string path(len, 0);
+if (!recvAll(&path[0], len)) return;
+if (!recvAll((char*)&size, 4)) return;
+
 std::ofstream f(path, std::ios::binary);
 std::vector<char> buf(65536);
 uint32_t remaining = size;
 while (remaining > 0) {
-int toRead =
-std::min((uint32_t)buf.size(),
-remaining);
-int got = recv(sock, buf.data(), toRead, 0);
-if (got <= 0) break;
-f.write(buf.data(), got);
-remaining -= got;
+    int toRead = std::min((uint32_t)buf.size(), remaining);
+    int got = recv(sock, buf.data(), toRead, 0);
+    if (got <= 0) break;
+    f.write(buf.data(), got);
+    remaining -= got;
 }
 }
 
 void recvLoop() {
 char type;
 while (true) {
-int got = recv(sock, &type, 1, 0);
-if (got <= 0) break;
+if (!recvAll(&type, 1)) break;
 
     if (type == MSG_SCREEN) {
         auto frame = captureScreen();
@@ -134,30 +153,20 @@ if (got <= 0) break;
         sendAll((char*)frame.data(), len);
     } else if (type == MSG_MOUSE) {
         MouseEvent ev;
-        recv(sock, (char*)&ev, sizeof(ev), 0);
-        handleMouse(ev);
+        if (recvAll((char*)&ev, sizeof(ev))) handleMouse(ev);
     } else if (type == MSG_KEY) {
         KeyEvent ev;
-        recv(sock, (char*)&ev, sizeof(ev), 0);
-        handleKey(ev);
+        if (recvAll((char*)&ev, sizeof(ev))) handleKey(ev);
     } else if (type == MSG_FILE_DOWN) {
-        uint32_t len;
-        recv(sock, (char*)&len, 4, 0);
-        std::string path(len, 0);
-        recv(sock, &path[0], len, 0);
-        handleFileDown(path);
+        handleFileDown();
     } else if (type == MSG_FILE_UP) {
-        uint32_t len, size;
-        recv(sock, (char*)&len, 4, 0);
+        handleFileUp();
+    } else if (type == MSG_OPEN) {uint32_t len;
+        if (!recvAll((char*)&len, 4)) continue;
         std::string path(len, 0);
-        recv(sock, &path[0], len, 0);
-        recv(sock, (char*)&size, 4, 0);
-        handleFileUp(path, size);
-    } else if (type == MSG_OPEN) {
-        uint32_t len;
-        recv(sock, (char*)&len, 4, 0);
-        std::string path(len, 0);recv(sock, &path[0], len, 0);
-        ShellExecuteA(NULL, "open", path.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        if (recvAll(&path[0], len)) {
+            ShellExecuteA(NULL, "open", path.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        }
     }
 }
 }
